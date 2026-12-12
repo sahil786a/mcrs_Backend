@@ -1,6 +1,7 @@
-import createApp from "./app.js";
+// import createApp from "./app.js";
 import env from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/database.js";
+import { createApp } from "./app.js";
 
 const app = createApp();
 
@@ -8,6 +9,7 @@ let server;
 
 const startServer = async () => {
   try {
+    
     await connectDB();
 
     server = app.listen(env.PORT, () => {

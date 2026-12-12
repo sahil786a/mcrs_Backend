@@ -9,6 +9,10 @@
     "start": "node src/server.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand"
   },
+  "jest": {
+  "testEnvironment": "node",
+  "transform": {}
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
