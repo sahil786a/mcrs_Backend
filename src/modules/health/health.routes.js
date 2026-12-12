@@ -1,20 +1,29 @@
+
 import express from "express";
 import mongoose from "mongoose";
+import { env } from "../../config/env.js";
 
 const router = express.Router();
 
 router.get("/", (req, res) => {
   const isDatabaseConnected = mongoose.connection.readyState === 1;
 
-  return res.status(isDatabaseConnected ? 200 : 503).json({
-    success: isDatabaseConnected,
-    message: isDatabaseConnected
-      ? "API and database are running"
-      : "Database is not connected",
+  if (!isDatabaseConnected) {
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: "DATABASE_UNAVAILABLE",
+        message: "Database is not connected",
+      },
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
     data: {
-      api: "running",
-      database: isDatabaseConnected ? "connected" : "disconnected",
-      environment: process.env.NODE_ENV || "development",
+      status: "ok",
+      database: "connected",
+      environment: env.NODE_ENV,
       timestamp: new Date().toISOString(),
     },
   });

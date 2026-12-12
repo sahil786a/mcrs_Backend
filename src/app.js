@@ -1,8 +1,10 @@
+
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 
+import { env } from "./config/env.js";
 import healthRoutes from "./modules/health/health.routes.js";
 
 import {
@@ -10,45 +12,47 @@ import {
   errorHandler,
 } from "./middleware/error.middleware.js";
 
-const createApp = () => {
+export const createApp = () => {
   const app = express();
 
-  // Security
+  // 1. Security
   app.use(helmet());
 
-  // CORS
+  // 2. CORS
   app.use(
     cors({
-      origin: process.env.CLIENT_URL || "http://localhost:5173",
-      credentials: true,
+      origin: env.CLIENT_URL,
     })
   );
 
-  // Request parsing
+  // 3. Request parsing
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
 
-  // Request logging
-  if (process.env.NODE_ENV !== "test") {
+  // 4. Request logging (disabled during tests)
+  if (env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
   }
 
-  // Root route
+  // 5. Root route
   app.get("/", (req, res) => {
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Multi-Client Review Management API",
+      data: {
+        name: "MCRS API",
+        status: "running",
+      },
     });
   });
 
-  // Health route
+  // 6. Health routes
   app.use("/api/health", healthRoutes);
 
-  // 404 and error handling
+  // 7. Not found handler
   app.use(notFoundHandler);
+
+  // 8. Global error handler (must remain last)
   app.use(errorHandler);
 
   return app;
 };
-
-export default createApp;
