@@ -1,16 +1,17 @@
+
 import dotenv from "dotenv";
 import { z } from "zod";
 
-dotenv.config();
-
 const envSchema = z.object({
   NODE_ENV: z
-    .enum(["development", "production", "test"])
+    .enum(["development", "test", "production"])
     .default("development"),
 
   PORT: z.coerce.number().default(5000),
 
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+
+  MONGODB_TEST_URI: z.string().optional(),
 
   JWT_SECRET: z
     .string()
@@ -22,21 +23,71 @@ const envSchema = z.object({
 
   API_BASE_URL: z.string().default("http://localhost:5000"),
 
-  MAX_LOGO_SIZE: z.coerce.number().default(2 * 1024 * 1024),
+  MAX_LOGO_SIZE: z.coerce.number().default(2097152),
 });
 
-const result = envSchema.safeParse(process.env);
+const getDatabaseName = (uri) => {
+  try {
+    const parsedUrl = new URL(uri);
+    return parsedUrl.pathname.replace(/^\/+/, "").split("/")[0].split("?")[0];
+  } catch {
+    return "";
+  }
+};
 
-if (!result.success) {
-  console.error("Environment validation failed:");
+export const parseEnv = (source) => {
+  const result = envSchema.safeParse(source);
 
-  result.error.issues.forEach((issue) => {
-    console.error(`- ${issue.path.join(".")}: ${issue.message}`);
-  });
+  if (!result.success) {
+    const variableNames = [
+      ...new Set(
+        result.error.issues.map((issue) => issue.path[0] || "UNKNOWN")
+      ),
+    ];
 
-  process.exit(1);
-}
+    throw new Error(
+      `Environment validation failed: ${variableNames.join(", ")}`
+    );
+  }
 
-const env = result.data;
+  const config = result.data;
+
+  if (config.NODE_ENV === "test") {
+    if (!config.MONGODB_TEST_URI) {
+      throw new Error(
+        "Environment validation failed: MONGODB_TEST_URI is required"
+      );
+    }
+
+    const databaseName = getDatabaseName(config.MONGODB_TEST_URI);
+
+    if (!databaseName.endsWith("_test")) {
+      throw new Error(
+        "Environment validation failed: MONGODB_TEST_URI database name must end with _test"
+      );
+    }
+
+    config.MONGODB_URI = config.MONGODB_TEST_URI;
+  }
+
+  return Object.freeze(config);
+};
+
+export const loadEnv = () => {
+  dotenv.config();
+
+  try {
+    return parseEnv(process.env);
+  } catch (error) {
+    if (process.env.NODE_ENV === "test") {
+      throw error;
+    }
+
+    console.error(error.message);
+    process.exit(1);
+  }
+};
+
+export const env = loadEnv();
 
 export default env;
